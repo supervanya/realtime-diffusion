@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" href="https://fav.farm/🎛️" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Webcam Filter Studio</title>
+  </head>
+  <body>
+    <div id="app">
+      <header class="topbar">
+        <h1>Webcam Filter Studio</h1>
+        <div class="topbar__meta">
+          <span id="fps" class="pill">-- fps</span>
+          <label class="camera">
+            Camera
+            <select id="camera-select"></select>
+          </label>
+          <label class="toggle" title="Reveal the filter only inside a frame made with both hands">
+            <input id="finger-frame-toggle" type="checkbox" />
+            Finger frame
+          </label>
+          <label class="toggle" title="Hold an open hand up to wipe across the raw camera and reveal the filter beneath">
+            <input id="wipe-away-toggle" type="checkbox" />
+            Wipe away
+          </label>
+          <label class="toggle" title="Drag left/right across the video to slide between the raw camera and the filter">
+            <input id="split-screen-toggle" type="checkbox" />
+            Split screen
+          </label>
+          <button id="snapshot" class="btn" type="button">Snapshot</button>
+        </div>
+      </header>
+
+      <main class="stage">
+        <div class="stage__canvas">
+          <canvas id="output"></canvas>
+          <p id="status" class="status"></p>
+        </div>
+        <aside class="panel">
+          <section class="panel__section">
+            <h2>Filter</h2>
+            <div id="filter-list" class="filter-list"></div>
+          </section>
+          <section class="panel__section">
+            <h2>Controls</h2>
+            <div id="controls" class="controls"></div>
+          </section>
+        </aside>
+      </main>
+    </div>
+    <video id="video" playsinline muted autoplay hidden></video>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
