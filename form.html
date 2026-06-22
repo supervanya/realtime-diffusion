@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" href="https://fav.farm/📝" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Form Diffusion</title>
+  </head>
+  <body>
+    <div id="app">
+      <header class="topbar">
+        <h1>Form Diffusion</h1>
+        <div class="topbar__meta">
+          <span id="fps" class="pill">-- fps</span>
+          <button id="start-flux" class="btn" type="button">Start AI</button>
+          <button id="stop-flux" class="btn" type="button">Stop AI</button>
+          <button id="overlay-toggle" class="btn" type="button" aria-pressed="false">Overlay</button>
+        </div>
+      </header>
+
+      <main class="stage">
+        <div class="stage__panes">
+          <section class="pane">
+            <h2>Source</h2>
+            <div id="capture" class="capture">
+              <form
+                class="contact"
+                autocomplete="off"
+                data-1p-ignore
+                data-lpignore="true"
+                data-form-type="other"
+              >
+                <h3 class="contact__title">Sign Up</h3>
+
+                <label class="contact__field">
+                  <span>Name</span>
+                  <input
+                    type="text"
+                    value="Wes Bos"
+                    autocomplete="off"
+                    data-1p-ignore
+                    data-lpignore="true"
+                    data-bwignore
+                    data-form-type="other"
+                  />
+                </label>
+
+                <label class="contact__field">
+                  <span class="contact__labelrow">
+                    Email
+                    <span class="tooltip">
+                      <span class="tooltip__icon">?</span>
+                      <span class="tooltip__bubble">We'll never share your email.</span>
+                    </span>
+                  </span>
+                  <input
+                    type="email"
+                    value="hey@wesbos.com"
+                    autocomplete="off"
+                    data-1p-ignore
+                    data-lpignore="true"
+                    data-bwignore
+                    data-form-type="other"
+                  />
+                </label>
+
+                <fieldset class="contact__group">
+                  <legend>Experience</legend>
+                  <label class="contact__choice">
+                    <input type="radio" name="level" />
+                    <span>Beginner</span>
+                  </label>
+                  <label class="contact__choice">
+                    <input type="radio" name="level" checked />
+                    <span>Pro</span>
+                  </label>
+                </fieldset>
+
+                <label class="contact__field">
+                  <span>Budget: $500</span>
+                  <input type="range" min="0" max="1000" value="500" />
+                </label>
+
+                <div class="contact__checks">
+                  <label class="contact__choice">
+                    <input type="checkbox" checked />
+                    <span>Newsletter</span>
+                  </label>
+                  <label class="contact__choice">
+                    <input type="checkbox" />
+                    <span>SMS alerts</span>
+                  </label>
+                </div>
+
+                <div class="contact__actions">
+                  <button type="button" class="contact__btn contact__btn--ghost">Cancel</button>
+                  <button type="button" id="form-submit" class="contact__btn contact__btn--solid">Submit</button>
+                </div>
+              </form>
+
+              <div id="agree-modal" class="modal" hidden>
+                <div class="modal__card">
+                  <h4 class="modal__title">Do you agree?</h4>
+                  <p class="modal__body">
+                    You must accept the Terms of Service and Privacy Policy before creating your account.
+                  </p>
+                  <div class="modal__actions">
+                    <button type="button" id="terms-close" class="contact__btn contact__btn--ghost">Decline</button>
+                    <button type="button" id="terms-accept" class="contact__btn contact__btn--solid">I Agree</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <section class="pane" id="rendered-pane">
+            <h2>Rendered</h2>
+            <div class="stage__canvas">
+              <canvas id="output"></canvas>
+              <p id="flux-status" class="flux-status" hidden></p>
+            </div>
+          </section>
+        </div>
+
+        <aside class="panel">
+          <section class="panel__section">
+            <h2>Prompt</h2>
+            <div id="filter-list" class="filter-list"></div>
+            <textarea id="prompt" class="control__textarea" rows="3"></textarea>
+          </section>
+        </aside>
+      </main>
+    </div>
+    <script type="module" src="/src/form.ts"></script>
+  </body>
+</html>

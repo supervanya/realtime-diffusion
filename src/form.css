@@ -1,0 +1,320 @@
+.stage__panes {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1.75rem;
+  align-items: start;
+}
+
+.pane {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.pane>h2 {
+  margin: 0;
+  font-family: var(--heading);
+  font-size: 1rem;
+  font-weight: 900;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+}
+
+/* The capture target must be a perfect square — SnapDom snapshots this and the
+   Flux endpoint only outputs square frames. */
+.capture {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  border: var(--border-size) solid var(--black);
+  box-shadow: var(--shadow);
+  background: var(--white);
+  overflow: hidden;
+}
+
+.contact {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 2rem;
+  background: var(--yellow);
+  overflow: hidden;
+}
+
+.contact__title {
+  margin: 0;
+  font-family: var(--heading);
+  font-size: 4rem;
+  font-weight: 900;
+  line-height: 1;
+}
+
+.contact__field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  font-size: 2rem;
+  font-weight: 900;
+  text-transform: uppercase;
+}
+
+.contact__field input[type="text"],
+.contact__field input[type="email"],
+.contact__field select,
+.contact textarea {
+  width: 100%;
+  font-family: var(--mono);
+  font-size: 2.4rem;
+  font-weight: 700;
+  padding: 0.5rem 0.75rem;
+  border: var(--border-size) solid var(--black);
+  background: var(--white);
+  color: var(--black);
+  resize: none;
+}
+
+/* Big chunky range slider */
+.contact__field input[type="range"] {
+  width: 100%;
+  height: 2.6rem;
+  accent-color: var(--black);
+}
+
+/* Radio / checkbox groups */
+.contact__group {
+  margin: 0;
+  padding: 1rem 1.25rem;
+  border: var(--border-size) solid var(--black);
+  background: var(--white);
+  display: flex;
+  gap: 2rem;
+  align-items: center;
+}
+
+.contact__group legend {
+  font-size: 2rem;
+  font-weight: 900;
+  text-transform: uppercase;
+  padding: 0 0.5rem;
+}
+
+.contact__checks {
+  display: flex;
+  gap: 2.5rem;
+}
+
+.contact__choice {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  font-size: 2.2rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+/* CSS-styled radio / checkbox. Native controls don't survive SnapDom's DOM
+   clone (the checked *property* isn't reflected to the clone), so we render the
+   checked state purely with CSS + a :checked rule, which the clone honours once
+   we sync the `checked` attribute before each capture. */
+.contact__choice input {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 2.4rem;
+  height: 2.4rem;
+  margin: 0;
+  background: var(--white);
+  border: var(--border-size) solid var(--black);
+  cursor: pointer;
+}
+
+.contact__choice input[type="radio"] {
+  border-radius: 50%;
+}
+
+.contact__choice input[type="radio"]:checked {
+  background: radial-gradient(circle, var(--black) 0 42%, var(--white) 48% 100%);
+}
+
+.contact__choice input[type="checkbox"]:checked {
+  background: var(--black);
+  box-shadow: inset 0 0 0 0.35rem var(--white);
+}
+
+.contact__actions {
+  display: flex;
+  gap: 1.25rem;
+}
+
+.contact__btn {
+  flex: 1;
+  font-family: var(--heading);
+  font-size: 3rem;
+  font-weight: 900;
+  padding: 0.75rem 1rem;
+  border: var(--border-size) solid var(--black);
+  cursor: pointer;
+}
+
+.contact__btn--solid {
+  background: var(--black);
+  color: var(--yellow);
+}
+
+.contact__btn--ghost {
+  background: var(--white);
+  color: var(--black);
+}
+
+/* Tooltip: a "?" badge with a persistent speech bubble (so it shows up in the
+   automated SnapDom snapshot, not just on hover). */
+.contact__labelrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.tooltip {
+  position: relative;
+  display: inline-flex;
+}
+
+.tooltip__icon {
+  width: 2.4rem;
+  height: 2.4rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--mono);
+  font-size: 1.5rem;
+  font-weight: 900;
+  color: var(--black);
+  background: var(--yellow);
+  border: 3px solid var(--black);
+  border-radius: 50%;
+}
+
+.tooltip__bubble {
+  position: absolute;
+  left: calc(100% + 0.6rem);
+  top: 50%;
+  transform: translateY(-50%);
+  width: max-content;
+  max-width: 18rem;
+  padding: 0.5rem 0.9rem;
+  font-family: var(--mono);
+  font-size: 1.4rem;
+  font-weight: 700;
+  text-transform: none;
+  color: var(--white);
+  background: var(--black);
+  box-shadow: 4px 4px 0 var(--yellow);
+}
+
+.tooltip__bubble::after {
+  content: "";
+  position: absolute;
+  right: 100%;
+  top: 50%;
+  transform: translateY(-50%);
+  border: 11px solid transparent;
+  border-right-color: var(--black);
+}
+
+/* "Do you agree?" overlay (toggled open/close from JS). */
+.modal {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1.5rem;
+  background: rgba(0, 0, 0, 0.55);
+}
+
+.modal[hidden] {
+  display: none;
+}
+
+.modal__card {
+  width: 100%;
+  background: var(--white);
+  border: var(--border-size) solid var(--black);
+  box-shadow: var(--shadow);
+  padding: 2rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+}
+
+.modal__title {
+  margin: 0;
+  font-family: var(--heading);
+  font-size: 4rem;
+  font-weight: 900;
+}
+
+.modal__body {
+  margin: 0;
+  font-size: 2rem;
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+.modal__actions {
+  display: flex;
+  gap: 1.25rem;
+}
+
+/* Overlay mode: the rendered canvas sits directly on top of the live form so it
+   looks like you're using the diffused UI. pointer-events: none lets clicks and
+   typing fall through to the real inputs underneath. */
+#output.output-overlay {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 5;
+}
+
+body.overlay-on #rendered-pane {
+  display: none;
+}
+
+/* Hide the real OS cursor over the form so only the painted one shows. */
+body.overlay-on #capture,
+body.overlay-on #capture * {
+  cursor: none;
+}
+
+body.overlay-on .stage__panes {
+  grid-template-columns: 1fr;
+  justify-items: center;
+}
+
+body.overlay-on .pane {
+  width: min(100%, 80vh);
+}
+
+.btn[aria-pressed="true"] {
+  background: var(--black);
+  color: var(--yellow);
+}
+
+#prompt {
+  margin-top: 0.9rem;
+}
+
+@media (max-width: 1000px) {
+  .panel {
+    width: 100%;
+    grid-template-columns: 1fr;
+  }
+
+  .stage__panes {
+    grid-template-columns: 1fr;
+  }
+}

@@ -1,0 +1,8 @@
+torch
+torchvision
+transformers
+accelerate
+safetensors
+sentencepiece
+protobuf
+git+https://github.com/huggingface/diffusers.git

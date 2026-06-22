@@ -152,15 +152,15 @@ select,
 }
 
 .stage {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 320px;
+  display: flex;
+  flex-direction: column;
   gap: 1.75rem;
   flex: 1;
-  align-items: start;
 }
 
 .stage__canvas {
   position: relative;
+  width: 100%;
   background: var(--black);
   border: var(--border-size) solid var(--black);
   box-shadow: var(--shadow);
@@ -168,12 +168,14 @@ select,
   display: flex;
   align-items: center;
   justify-content: center;
-  aspect-ratio: 16 / 9;
+  /* Output is a square center-crop of the webcam (matches the square AI frames). */
+  aspect-ratio: 1 / 1;
 }
 
 #output {
-  max-width: 100%;
-  max-height: 100%;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
   display: block;
 }
 
@@ -196,12 +198,34 @@ select,
   display: none;
 }
 
+.flux-status {
+  position: absolute;
+  top: 0.75rem;
+  left: 0.75rem;
+  margin: 0;
+  padding: 0.4rem 0.75rem;
+  font-weight: 700;
+  font-size: 0.85rem;
+  color: var(--black);
+  background: #00e0c6;
+  border: var(--border-size) solid var(--black);
+  box-shadow: 3px 3px 0 var(--black);
+  pointer-events: none;
+}
+
+.flux-status[data-level="warn"] {
+  background: var(--yellow);
+}
+
+.flux-status[hidden] {
+  display: none;
+}
+
 .panel {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
   gap: 1.5rem;
-  position: sticky;
-  top: 1rem;
+  align-items: start;
 }
 
 .panel__section {
@@ -231,9 +255,26 @@ select,
   vertical-align: baseline;
 }
 
+.ai-controls {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.6rem;
+  margin-bottom: 0.9rem;
+}
+
+.ai-controls .btn {
+  margin: 0;
+  width: 100%;
+  transform: none;
+}
+
+.ai-controls .btn:hover:not(:disabled) {
+  transform: translate(-1px, -1px);
+}
+
 .filter-list {
   display: grid;
-  grid-template-columns: repeat(2, 1fr);
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
   gap: 0.6rem;
 }
 
@@ -314,6 +355,44 @@ select,
   flex-direction: row;
   align-items: center;
   justify-content: space-between;
+}
+
+.control--text {
+  gap: 0.5rem;
+}
+
+.control__summary {
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.4rem 0.6rem;
+  background: var(--white);
+  border: var(--border-size) solid var(--black);
+  box-shadow: 3px 3px 0 var(--black);
+  user-select: none;
+  list-style: none;
+}
+
+.control__summary::-webkit-details-marker {
+  display: none;
+}
+
+.control__summary::before {
+  content: "▸";
+  font-size: 0.75em;
+}
+
+.control--text[open] .control__summary {
+  background: var(--yellow);
+}
+
+.control--text[open] .control__summary::before {
+  content: "▾";
+}
+
+.control--text .control__textarea {
+  margin-top: 0.5rem;
 }
 
 .control__textarea {

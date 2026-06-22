@@ -36,6 +36,32 @@ export async function startWebcam(
 }
 
 /**
+ * Start a screen/window/tab capture and attach it to `video`. The browser shows
+ * its own picker for choosing the specific surface. Resolves once the video has
+ * real dimensions and is playing.
+ */
+export async function startScreenShare(video: HTMLVideoElement): Promise<WebcamHandle> {
+  // Tear down any previous stream so switching sources releases the old one.
+  const previous = video.srcObject as MediaStream | null;
+  previous?.getTracks().forEach((track) => track.stop());
+
+  const stream = await navigator.mediaDevices.getDisplayMedia({
+    video: true,
+    audio: false,
+  });
+  video.srcObject = stream;
+  await video.play();
+
+  if (video.videoWidth === 0) {
+    await new Promise<void>((resolve) => {
+      video.addEventListener("loadedmetadata", () => resolve(), { once: true });
+    });
+  }
+
+  return { video, stream };
+}
+
+/**
  * List available video input devices. Labels are only populated after the user
  * has granted camera permission, so call this after `startWebcam`.
  */

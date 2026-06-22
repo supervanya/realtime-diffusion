@@ -1,12 +1,21 @@
 import "./style.css";
 import { registry } from "./filters/index.ts";
 import type { Filter, FilterContext, ParamValues } from "./types.ts";
-import { listCameras, startWebcam } from "./webcam.ts";
+import { listCameras, startScreenShare, startWebcam } from "./webcam.ts";
 import { detect, requestTrackers } from "./tracking.ts";
 import { computeFingerFrame } from "./finger-frame.ts";
 import { resetWipeMask, updateWipeMask } from "./wipe-away.ts";
-import { armFlux, getFluxLatency, resetFlux, submitFluxFrame } from "./flux.ts";
+import {
+  armFlux,
+  getFluxLatency,
+  getFluxMessage,
+  isFluxPaused,
+  resetFlux,
+  stopFlux,
+  submitFluxFrame,
+} from "./flux.ts";
 import { captureFrame, delayedFrame, MAX_VIDEO_DELAY } from "./frame-delay.ts";
+import { downloadRecording, startRecording, stopRecording } from "./recorder.ts";
 import { flush as flushPerf, measure } from "./perf.ts";
 import type { TrackingKind, TrackingResults } from "./types.ts";
 import {
@@ -23,7 +32,11 @@ const filterListEl = document.querySelector<HTMLElement>("#filter-list")!;
 const controlsEl = document.querySelector<HTMLElement>("#controls")!;
 const fpsEl = document.querySelector<HTMLElement>("#fps")!;
 const statusEl = document.querySelector<HTMLElement>("#status")!;
+const fluxStatusEl = document.querySelector<HTMLElement>("#flux-status")!;
 const snapshotBtn = document.querySelector<HTMLButtonElement>("#snapshot")!;
+const startFluxBtn = document.querySelector<HTMLButtonElement>("#start-flux")!;
+const stopFluxBtn = document.querySelector<HTMLButtonElement>("#stop-flux")!;
+const downloadRecordingBtn = document.querySelector<HTMLButtonElement>("#download-recording")!;
 const fingerFrameToggle = document.querySelector<HTMLInputElement>("#finger-frame-toggle")!;
 const wipeAwayToggle = document.querySelector<HTMLInputElement>("#wipe-away-toggle")!;
 const splitScreenToggle = document.querySelector<HTMLInputElement>("#split-screen-toggle")!;
@@ -48,7 +61,9 @@ const revealCanvas = document.createElement("canvas");
 const revealCtx = revealCanvas.getContext("2d", { willReadFrequently: true })!;
 
 
-const filters = registry.all();
+// Only the AI (Flux) filters are shown; the local canvas filters stay
+// registered but hidden from the UI.
+const filters = registry.all().filter((filter) => filter.filterType === "flux");
 // Persist control values per filter so switching back and forth keeps settings.
 const paramStore = new Map<string, ParamValues>();
 for (const filter of filters) {
@@ -65,7 +80,11 @@ function autoStopMs(filter: Filter): number {
 
 /** Restart the Flux cost-guard timer for the active filter, if it's a Flux one. */
 function rearmFlux(): void {
-  if (activeFilter.filterType === "flux") armFlux(autoStopMs(activeFilter));
+  if (activeFilter.filterType === "flux") {
+    armFlux(autoStopMs(activeFilter));
+    // Record the output canvas (webcam or screen share) while the AI runs.
+    startRecording(output);
+  }
 }
 
 function selectFilter(filter: Filter): void {
@@ -86,26 +105,84 @@ function selectFilter(filter: Filter): void {
 renderFilterList(filterListEl, filters, activeFilter.id, selectFilter);
 renderControls(controlsEl, activeFilter, paramStore.get(activeFilter.id)!, rearmFlux);
 
-// Click the canvas to resume Flux streaming after it auto-stops.
-output.addEventListener("click", rearmFlux);
+// The most recent finished recording, available to download until AI restarts.
+let lastRecording: Blob | null = null;
+
+// Explicit Start / Stop buttons control the (expensive) AI stream.
+startFluxBtn.addEventListener("click", () => {
+  // Starting a new session discards any not-yet-downloaded recording.
+  lastRecording = null;
+  downloadRecordingBtn.hidden = true;
+  rearmFlux();
+});
+
+stopFluxBtn.addEventListener("click", async () => {
+  stopFlux();
+  // Finalize the recording and expose it via the Download button (no auto-save).
+  try {
+    lastRecording = await stopRecording();
+    downloadRecordingBtn.hidden = !lastRecording;
+  } catch (error) {
+    console.error("Could not save recording", error);
+  }
+});
+
+downloadRecordingBtn.addEventListener("click", () => {
+  if (lastRecording) downloadRecording(lastRecording, `wescam-${activeFilter.id}`);
+});
 
 function syncSize(): void {
   const w = video.videoWidth;
   const h = video.videoHeight;
-  if (w && h && (output.width !== w || output.height !== h)) {
-    output.width = w;
-    output.height = h;
-    source.width = w;
-    source.height = h;
-    filterCanvas.width = w;
-    filterCanvas.height = h;
-    revealCanvas.width = w;
-    revealCanvas.height = h;
+  if (!w || !h) return;
+  // Everything is a square center-crop of the webcam, since the Flux AI frames
+  // are always square — this avoids letterboxing/weirdness on the sides.
+  const side = Math.min(w, h);
+  if (output.width !== side || output.height !== side) {
+    output.width = side;
+    output.height = side;
+    source.width = side;
+    source.height = side;
+    filterCanvas.width = side;
+    filterCanvas.height = side;
+    revealCanvas.width = side;
+    revealCanvas.height = side;
   }
+}
+
+/** Draw a buffered (16:9) frame center-cropped into the square source canvas. */
+function drawSquareCrop(frame: HTMLCanvasElement): void {
+  const side = Math.min(frame.width, frame.height);
+  const sx = (frame.width - side) / 2;
+  const sy = (frame.height - side) / 2;
+  sourceCtx.drawImage(frame, sx, sy, side, side, 0, 0, source.width, source.height);
 }
 
 let frames = 0;
 let lastFpsUpdate = performance.now();
+
+/** Mirror the active Flux filter's status into the DOM banner + Start/Stop buttons. */
+function updateFluxStatus(): void {
+  const isFlux = activeFilter.filterType === "flux";
+
+  // Start/Stop only apply to AI filters; enable whichever action is available.
+  startFluxBtn.hidden = !isFlux;
+  stopFluxBtn.hidden = !isFlux;
+  if (isFlux) {
+    const paused = isFluxPaused();
+    startFluxBtn.disabled = !paused;
+    stopFluxBtn.disabled = paused;
+  }
+
+  const message = isFlux ? getFluxMessage() : null;
+  if (!message) {
+    if (!fluxStatusEl.hidden) fluxStatusEl.hidden = true;
+    return;
+  }
+  if (fluxStatusEl.textContent !== message.text) fluxStatusEl.textContent = message.text;
+  fluxStatusEl.dataset.level = message.level;
+  fluxStatusEl.hidden = false;
+}
 
 function loop(): void {
   requestAnimationFrame(loop);
@@ -128,7 +205,7 @@ function loop(): void {
       : 0;
   const live = captureFrame(video, now, delayMs);
   const display = delayedFrame(delayMs, now) ?? live;
-  sourceCtx.drawImage(display, 0, 0, source.width, source.height);
+  drawSquareCrop(display);
 
   const maskOn = fingerFrameToggle.checked;
   const wipeOn = wipeAwayToggle.checked;
@@ -245,6 +322,8 @@ function loop(): void {
   }
   measure("render", renderStart);
 
+  updateFluxStatus();
+
   measure("frame", frameStart);
   flushPerf(now);
 
@@ -257,6 +336,13 @@ function loop(): void {
   }
 }
 
+// Sentinel option value for the screen-share entry in the camera dropdown.
+const SCREEN_SHARE_VALUE = "screen-share";
+
+// The last successfully selected source, so we can restore the dropdown if the
+// user cancels the screen-share picker.
+let lastSource = cameraSelect.value;
+
 async function refreshCameras(): Promise<void> {
   const cameras = await listCameras();
   cameraSelect.replaceChildren();
@@ -266,14 +352,42 @@ async function refreshCameras(): Promise<void> {
     option.textContent = camera.label || `Camera ${index + 1}`;
     cameraSelect.append(option);
   });
-  cameraSelect.disabled = cameras.length <= 1;
+  const screenOption = document.createElement("option");
+  screenOption.value = SCREEN_SHARE_VALUE;
+  screenOption.textContent = "Screen share";
+  cameraSelect.append(screenOption);
+  cameraSelect.disabled = cameraSelect.options.length <= 1;
+  lastSource = cameraSelect.value;
+}
+
+/** Revert to the default webcam and reset the dropdown to the first camera. */
+async function fallbackToWebcam(): Promise<void> {
+  await startWebcam(video);
+  const firstCamera = [...cameraSelect.options].find(
+    (option) => option.value !== SCREEN_SHARE_VALUE,
+  );
+  if (firstCamera) cameraSelect.value = firstCamera.value;
+  lastSource = cameraSelect.value;
 }
 
 cameraSelect.addEventListener("change", async () => {
   try {
-    await startWebcam(video, cameraSelect.value);
+    if (cameraSelect.value === SCREEN_SHARE_VALUE) {
+      const { stream } = await startScreenShare(video);
+      // The browser's "Stop sharing" UI ends the track; fall back to webcam.
+      stream.getVideoTracks()[0]?.addEventListener("ended", () => {
+        fallbackToWebcam().catch((error) =>
+          console.error("Could not fall back to webcam", error),
+        );
+      });
+    } else {
+      await startWebcam(video, cameraSelect.value);
+    }
+    lastSource = cameraSelect.value;
   } catch (error) {
-    console.error("Could not switch camera", error);
+    console.error("Could not switch source", error);
+    // Restore the previous selection (e.g. user cancelled the screen picker).
+    cameraSelect.value = lastSource;
   }
 });
 
@@ -342,5 +456,6 @@ async function init(): Promise<void> {
   }
 }
 
+output.style.cursor = splitScreenToggle.checked ? "ew-resize" : "";
 snapshotBtn.disabled = true;
 init();

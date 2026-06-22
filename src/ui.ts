@@ -66,6 +66,11 @@ function buildControl(
   params: ParamValues,
   onChange: () => void,
 ): HTMLElement {
+  // Text controls (e.g. the prompt) collapse into a click-to-open <details>.
+  if (control.type === "text") {
+    return buildTextControl(control, params, onChange);
+  }
+
   const wrapper = document.createElement("label");
   wrapper.className = "control";
 
@@ -133,20 +138,35 @@ function buildControl(
       wrapper.append(input);
       break;
     }
-    case "text": {
-      const input = document.createElement("textarea");
-      input.className = "control__textarea";
-      input.rows = 3;
-      input.placeholder = control.placeholder ?? "";
-      input.value = String(params[control.id] ?? control.default);
-      input.addEventListener("input", () => {
-        params[control.id] = input.value;
-        onChange();
-      });
-      wrapper.append(input);
-      break;
-    }
   }
 
   return wrapper;
+}
+
+/** A text control rendered as a collapsed <details> the user clicks to expand. */
+function buildTextControl(
+  control: Extract<FilterControl, { type: "text" }>,
+  params: ParamValues,
+  onChange: () => void,
+): HTMLElement {
+  const details = document.createElement("details");
+  details.className = "control control--text";
+
+  const summary = document.createElement("summary");
+  summary.className = "control__summary";
+  summary.textContent = control.label;
+  details.append(summary);
+
+  const input = document.createElement("textarea");
+  input.className = "control__textarea";
+  input.rows = 4;
+  input.placeholder = control.placeholder ?? "";
+  input.value = String(params[control.id] ?? control.default);
+  input.addEventListener("input", () => {
+    params[control.id] = input.value;
+    onChange();
+  });
+  details.append(input);
+
+  return details;
 }

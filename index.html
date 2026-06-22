@@ -4,12 +4,11 @@
     <meta charset="UTF-8" />
     <link rel="icon" href="https://fav.farm/🎛️" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Webcam Filter Studio</title>
+    <title>Wescam</title>
   </head>
   <body>
     <div id="app">
       <header class="topbar">
-        <h1>Webcam Filter Studio</h1>
         <div class="topbar__meta">
           <span id="fps" class="pill">-- fps</span>
           <label class="camera">
@@ -20,12 +19,15 @@
             <input id="finger-frame-toggle" type="checkbox" />
             Finger frame
           </label>
-          <label class="toggle" title="Hold an open hand up to wipe across the raw camera and reveal the filter beneath">
+          <label
+            class="toggle"
+            title="Hold an open hand up to wipe across the raw camera and reveal the filter beneath"
+          >
             <input id="wipe-away-toggle" type="checkbox" />
             Wipe away
           </label>
           <label class="toggle" title="Drag left/right across the video to slide between the raw camera and the filter">
-            <input id="split-screen-toggle" type="checkbox" />
+            <input id="split-screen-toggle" type="checkbox" checked />
             Split screen
           </label>
           <button id="snapshot" class="btn" type="button">Snapshot</button>
@@ -35,11 +37,17 @@
       <main class="stage">
         <div class="stage__canvas">
           <canvas id="output"></canvas>
+          <p id="flux-status" class="flux-status" hidden></p>
           <p id="status" class="status"></p>
         </div>
         <aside class="panel">
           <section class="panel__section">
             <h2>Filter</h2>
+            <div class="ai-controls">
+              <button id="start-flux" class="btn" type="button">Start AI</button>
+              <button id="stop-flux" class="btn" type="button">Stop AI</button>
+              <button id="download-recording" class="btn" type="button" hidden>Download recording</button>
+            </div>
             <div id="filter-list" class="filter-list"></div>
           </section>
           <section class="panel__section">

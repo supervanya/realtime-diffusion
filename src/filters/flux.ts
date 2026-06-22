@@ -48,7 +48,7 @@ function fluxControls(prompt: string): FilterControl[] {
       label: "Auto-stop (s, 0 = never)",
       min: 0,
       max: 60,
-      default: 10,
+      default: 0,
     },
   ];
 }

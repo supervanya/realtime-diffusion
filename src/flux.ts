@@ -76,6 +76,15 @@ export function getFluxLatency(): number | null {
 export function resetFlux(): void {
   latest?.close();
   latest = null;
+  // Drop any in-flight frame so a late result from the old prompt can't flash.
+  pendingSince = 0;
+  pendingFrameTime = 0;
+}
+
+/** Manually stop streaming (cost guard). Resume by calling armFlux again. */
+export function stopFlux(): void {
+  deadline = 0;
+  if (status !== "missing-key" && status !== "error") status = "paused";
 }
 
 /**
@@ -247,20 +256,16 @@ export function drawFlux(dest: CanvasRenderingContext2D, ctx: FilterContext): vo
     const sy = (ctx.source.height - sMin) / 2;
     dest.drawImage(ctx.source, sx, sy, sMin, sMin, dx, dy, side, side);
   }
+}
 
-  const message = statusMessage();
-  if (!message) return;
-  dest.save();
-  dest.font = "16px system-ui, sans-serif";
-  const width = dest.measureText(message).width + 24;
-  dest.fillStyle = "rgba(0, 0, 0, 0.6)";
-  dest.fillRect(12, 12, width, 34);
-  dest.fillStyle =
-    status === "error" || status === "missing-key" || status === "paused"
-      ? "#ffd166"
-      : "#00e0c6";
-  dest.fillText(message, 24, 34);
-  dest.restore();
+export type FluxMessageLevel = "info" | "warn";
+
+/** Current Flux status as a DOM-friendly message, or null when there's nothing to show. */
+export function getFluxMessage(): { text: string; level: FluxMessageLevel } | null {
+  const text = statusMessage();
+  if (!text) return null;
+  const warn = status === "error" || status === "missing-key" || status === "paused";
+  return { text, level: warn ? "warn" : "info" };
 }
 
 function statusMessage(): string | null {
