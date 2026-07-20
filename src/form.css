@@ -20,8 +20,8 @@
   letter-spacing: 0.02em;
 }
 
-/* The capture target must be a perfect square — SnapDom snapshots this and the
-   Flux endpoint only outputs square frames. */
+/* The capture target must be a perfect square — the Flux endpoint only outputs
+   square frames, and the form is drawn 1:1 into this square via drawElementImage. */
 .capture {
   position: relative;
   width: 100%;
@@ -30,6 +30,14 @@
   box-shadow: var(--shadow);
   background: var(--white);
   overflow: hidden;
+}
+
+/* The <canvas layoutsubtree>: the form + modal live inside it as children and
+   are painted into it with ctx.drawElementImage(). It fills the square box. */
+.capture__canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
 }
 
 .contact {
@@ -115,10 +123,9 @@
   cursor: pointer;
 }
 
-/* CSS-styled radio / checkbox. Native controls don't survive SnapDom's DOM
-   clone (the checked *property* isn't reflected to the clone), so we render the
-   checked state purely with CSS + a :checked rule, which the clone honours once
-   we sync the `checked` attribute before each capture. */
+/* CSS-styled radio / checkbox. drawElementImage renders the *live* element, so
+   the :checked rule below reflects the real checked state with no DOM cloning
+   or attribute syncing — toggling a box updates the canvas on the next paint. */
 .contact__choice input {
   -webkit-appearance: none;
   appearance: none;
@@ -169,7 +176,7 @@
 }
 
 /* Tooltip: a "?" badge with a persistent speech bubble (so it shows up in the
-   automated SnapDom snapshot, not just on hover). */
+   rendered canvas, not just on hover). */
 .contact__labelrow {
   display: inline-flex;
   align-items: center;

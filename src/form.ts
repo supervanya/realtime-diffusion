@@ -1,6 +1,5 @@
 import "./style.css";
 import "./form.css";
-import { snapdom } from "@zumer/snapdom";
 import { fluxPresets } from "./prompts.ts";
 import {
   armFlux,
@@ -15,6 +14,10 @@ import type { Filter, FilterContext } from "./types.ts";
 import { playSound, preloadSounds, unlockAudio } from "./sounds.ts";
 
 const capture = document.querySelector<HTMLElement>("#capture")!;
+// The <canvas layoutsubtree> that holds the form + modal as direct children.
+const captureCanvas = document.querySelector<HTMLCanvasElement>(".capture__canvas")!;
+const captureCtx = captureCanvas.getContext("2d")!;
+const form = document.querySelector<HTMLFormElement>(".contact")!;
 const output = document.querySelector<HTMLCanvasElement>("#output")!;
 const filterListEl = document.querySelector<HTMLElement>("#filter-list")!;
 const promptEl = document.querySelector<HTMLTextAreaElement>("#prompt")!;
@@ -30,23 +33,25 @@ const output_ctx = output.getContext("2d")!;
 output.width = SIZE;
 output.height = SIZE;
 
-// `source` is what we feed Flux each frame: the latest snapshot composited with
-// a painted mouse cursor + text caret (which SnapDom can't capture on its own).
+// `source` is what we feed Flux each frame: the live render of the form (drawn
+// via the HTML-in-Canvas API) composited with a painted mouse cursor + text
+// caret (which aren't part of the DOM, so the browser can't draw them for us).
 const source = document.createElement("canvas");
 source.width = SIZE;
 source.height = SIZE;
 const sourceCtx = source.getContext("2d")!;
+// White first so the first frames (before a paint lands) aren't transparent.
+sourceCtx.fillStyle = "#ffffff";
+sourceCtx.fillRect(0, 0, SIZE, SIZE);
 
-// `snap` holds the raw SnapDom snapshot; the cursor/caret are painted on top of
-// a fresh copy of it every frame so they animate smoothly and never pile up.
-const snap = document.createElement("canvas");
-snap.width = SIZE;
-snap.height = SIZE;
-const snapCtx = snap.getContext("2d")!;
-// White first so the first frames (before a snapshot lands) aren't transparent.
-for (const ctx of [sourceCtx, snapCtx]) {
-  ctx.fillStyle = "#ffffff";
-  ctx.fillRect(0, 0, SIZE, SIZE);
+// HTML-in-Canvas is behind a flag (chrome://flags/#canvas-draw-element). Detect
+// it so we can show a helpful message instead of throwing on unsupported browsers.
+const HIC_SUPPORTED = "drawElementImage" in captureCtx;
+if (!HIC_SUPPORTED) {
+  console.warn(
+    "HTML-in-Canvas (drawElementImage) is not available. Enable it in Chrome Canary " +
+      "via chrome://flags/#canvas-draw-element.",
+  );
 }
 
 // Offscreen context used only to measure text width for caret positioning.
@@ -190,16 +195,6 @@ overlayBtn.addEventListener("click", () => {
 
 renderPromptList();
 
-/** Cover-fit the SnapDom snapshot into the square snapshot canvas (center-cropped). */
-function drawCover(snapshot: HTMLCanvasElement): void {
-  const scale = Math.max(SIZE / snapshot.width, SIZE / snapshot.height);
-  const w = snapshot.width * scale;
-  const h = snapshot.height * scale;
-  snapCtx.fillStyle = "#ffffff";
-  snapCtx.fillRect(0, 0, SIZE, SIZE);
-  snapCtx.drawImage(snapshot, (SIZE - w) / 2, (SIZE - h) / 2, w, h);
-}
-
 /** Caret position (in capture-local CSS px) for the focused text input, if any. */
 function getCaretRect(): { x: number; y: number; h: number } | null {
   const el = document.activeElement;
@@ -258,10 +253,15 @@ function drawPointer(ctx: CanvasRenderingContext2D, x: number, y: number, s: num
   ctx.restore();
 }
 
-/** Composite the latest snapshot + caret + cursor into `source` for this frame. */
+/** Composite the latest render + caret + cursor into `source` for this frame. */
 function composeSource(now: number): void {
-  sourceCtx.clearRect(0, 0, SIZE, SIZE);
-  sourceCtx.drawImage(snap, 0, 0);
+  // The capture canvas already holds the live form (drawn in the paint event),
+  // sized to the square box, so we just scale its pixels into our square source.
+  sourceCtx.fillStyle = "#ffffff";
+  sourceCtx.fillRect(0, 0, SIZE, SIZE);
+  if (captureCanvas.width > 0 && captureCanvas.height > 0) {
+    sourceCtx.drawImage(captureCanvas, 0, 0, SIZE, SIZE);
+  }
 
   const rect = capture.getBoundingClientRect();
   if (rect.width === 0 || rect.height === 0) return;
@@ -281,41 +281,42 @@ function composeSource(now: number): void {
   }
 }
 
-// SnapDom capture is heavier than a video frame, so we capture on a throttled
-// loop (one at a time) while the AI display stays smooth at full rAF.
-let capturing = false;
+// Draw the form (and the modal, when open) into the capture canvas. Unlike
+// SnapDom, drawElementImage renders the *live* element — so checkbox/radio/text
+// state, :checked styling, focus, etc. are all captured with no DOM cloning and
+// no need to mirror live state into HTML attributes. The form fills the square
+// canvas (width/height: 100%), so a single draw at (0,0) covers it exactly.
+//
+// drawElementImage returns a CSS transform that keeps the element's DOM location
+// aligned with where it was drawn, which keeps hit testing / focus working.
+function paintForm(): void {
+  if (!HIC_SUPPORTED) return;
+  captureCtx.reset();
+  const formTransform = captureCtx.drawElementImage(form, 0, 0);
+  form.style.transform = formTransform.toString();
 
-// SnapDom clones the DOM to capture it, and a cloned <input> reflects its HTML
-// attributes (defaultChecked/defaultValue), NOT the live checked/value the user
-// changed by interacting. Mirror the live state into the attributes so the
-// snapshot matches what's actually on screen (radios, checkboxes, text).
-function syncFormState(): void {
-  for (const el of capture.querySelectorAll("input")) {
-    if (el.type === "checkbox" || el.type === "radio") {
-      el.toggleAttribute("checked", el.checked);
-    } else {
-      el.setAttribute("value", el.value);
-    }
+  if (!agreeModal.hidden) {
+    const modalTransform = captureCtx.drawElementImage(agreeModal, 0, 0);
+    agreeModal.style.transform = modalTransform.toString();
   }
 }
 
-async function captureLoop(): Promise<void> {
-  if (!capturing) {
-    capturing = true;
-    try {
-      syncFormState();
-      // In overlay mode the output canvas is a child of #capture; exclude it so
-      // we don't recursively snapshot our own render (which caused the zoom-out
-      // feedback loop).
-      const snapshot = await snapdom.toCanvas(capture, { exclude: ["#output"] });
-      drawCover(snapshot);
-    } catch (error) {
-      console.error("SnapDom: failed to capture form", error);
-    } finally {
-      capturing = false;
-    }
-  }
-  setTimeout(captureLoop, 200);
+if (HIC_SUPPORTED) {
+  // The browser fires `paint` whenever a canvas child's rendering changes
+  // (typing, toggling a checkbox, opening the modal, …), so the canvas stays in
+  // sync with the live form without any polling.
+  captureCanvas.onpaint = paintForm;
+
+  // Match the canvas's pixel grid to the device scale factor so the render is
+  // crisp, then ask for a paint to fill it for the first frame.
+  const ro = new ResizeObserver(([entry]) => {
+    const box = entry.devicePixelContentBoxSize?.[0];
+    if (!box) return;
+    captureCanvas.width = box.inlineSize;
+    captureCanvas.height = box.blockSize;
+    captureCanvas.requestPaint();
+  });
+  ro.observe(captureCanvas, { box: "device-pixel-content-box" });
 }
 
 function updateFluxStatus(): void {
@@ -362,5 +363,4 @@ function loop(): void {
 
 // Capture + preview run for free; AI streaming only starts when the user picks
 // a prompt or clicks "Start AI" (it's the expensive part).
-captureLoop();
 requestAnimationFrame(loop);

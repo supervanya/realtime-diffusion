@@ -23,6 +23,12 @@
           <section class="pane">
             <h2>Source</h2>
             <div id="capture" class="capture">
+              <!--
+                HTML-in-Canvas: the form + modal are direct children of a
+                <canvas layoutsubtree>. They lay out and stay interactive, but
+                aren't shown until we draw them with ctx.drawElementImage().
+              -->
+              <canvas class="capture__canvas" layoutsubtree>
               <form
                 class="contact"
                 autocomplete="off"
@@ -110,6 +116,7 @@
                   </div>
                 </div>
               </div>
+              </canvas>
             </div>
           </section>
 

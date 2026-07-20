@@ -32,8 +32,22 @@ body {
   font-family: var(--mono);
   font-size: 16px;
   line-height: 1.4;
-  /* The signature fat frame around the whole page. */
+}
+
+/* The signature fat frame around the whole page. Painted as a fixed overlay
+   sized to the full viewport (100vw/100vh include the scrollbar width), so the
+   frame hugs the true window edge and the scrollbar overlaps the border
+   instead of pushing the right edge inward. */
+body::after {
+  content: "";
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100vw;
+  height: 100vh;
   border: 10px solid var(--black);
+  pointer-events: none;
+  z-index: 9999;
 }
 
 ::selection {
@@ -170,6 +184,12 @@ select,
   justify-content: center;
   /* Output is a square center-crop of the webcam (matches the square AI frames). */
   aspect-ratio: 1 / 1;
+  max-width: 50%;
+  margin: 0 auto;
+}
+
+.pane .stage__canvas {
+  max-width: 100%;
 }
 
 #output {
