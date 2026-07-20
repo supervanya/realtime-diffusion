@@ -3,3 +3,5 @@ dist/
 .env
 .env.*
 *.log
+ideas.md
+script.md
