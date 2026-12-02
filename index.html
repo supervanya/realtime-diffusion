@@ -11,9 +11,20 @@
       <header class="topbar">
         <div class="topbar__meta">
           <span id="fps" class="pill">-- fps</span>
-          <label class="camera">
+          <label class="picker">
             Camera
             <select id="camera-select"></select>
+          </label>
+          <label class="picker" title="Where the Flux model runs. Local needs flux-example/server.py">
+            Backend
+            <select id="backend-select">
+              <option value="fal">fal.ai (cloud)</option>
+              <option value="local">Local</option>
+            </select>
+          </label>
+          <label class="toggle" title="Flip the camera horizontally, like a mirror">
+            <input id="mirror-toggle" type="checkbox" checked />
+            Mirror
           </label>
           <label class="toggle" title="Reveal the filter only inside a frame made with both hands">
             <input id="finger-frame-toggle" type="checkbox" />

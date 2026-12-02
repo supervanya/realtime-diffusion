@@ -75,7 +75,7 @@ export interface FilterContext {
 
 /**
  * "canvas" filters transform pixels locally each frame (the default). "flux"
- * filters stream frames to the fal Flux realtime model and paint the generated
+ * filters stream frames to a Flux model (fal.ai or local) and paint the generated
  * result back; they share the same registry and UI.
  */
 export type FilterType = "canvas" | "flux";

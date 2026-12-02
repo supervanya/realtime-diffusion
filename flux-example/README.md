@@ -3,31 +3,40 @@
 A tiny, self-contained example for running [`black-forest-labs/FLUX.2-klein-4B`](https://huggingface.co/black-forest-labs/FLUX.2-klein-4B)
 locally on your Mac (M1 Max, 64GB) via the Apple Silicon `mps` backend.
 
-This folder is standalone and does not touch the Vite app.
+Besides the CLI scripts, `server.py` lets the web app use this model as its "Local" Flux backend.
 
 ## Setup
 
-PyTorch doesn't ship wheels for Python 3.14 yet, so use 3.13:
-
 ```bash
 cd flux-example
-python3.13 -m venv .venv
-source .venv/bin/activate
-pip install --upgrade pip
-pip install -r requirements.txt
+uv venv
+uv pip install -r requirements.txt
 ```
+
+To clean up later, delete `.venv` (and `~/.cache/huggingface` for the weights).
 
 ## Run
 
 ```bash
-python generate.py "a cat holding a sign that says hello world"
+uv run python generate.py "a cat holding a sign that says hello world"
 ```
 
 Options:
 
 ```bash
-python generate.py "a neon city at night" --steps 4 --size 1024 --seed 42 --out city.png
+uv run python generate.py "a neon city at night" --steps 4 --size 1024 --seed 42 --out city.png
 ```
+
+## Use it from the web app
+
+```bash
+uv run python server.py --size 512   # in flux-example/
+pnpm dev                              # in the repo root
+```
+
+Then pick **Backend → Local** in the header. Vite proxies `/local-flux/*` to
+`http://127.0.0.1:8000`. Expect a few seconds per frame (see `bench/results.md`), so lower
+`--size` and Steps for faster updates. Feedback and Schedule Mu only apply to fal.ai.
 
 ## Notes
 

@@ -13,6 +13,7 @@ import {
   resetFlux,
   stopFlux,
   submitFluxFrame,
+  type FluxBackend,
 } from "./flux.ts";
 import { captureFrame, delayedFrame, MAX_VIDEO_DELAY } from "./frame-delay.ts";
 import { downloadRecording, startRecording, stopRecording } from "./recorder.ts";
@@ -37,7 +38,9 @@ const snapshotBtn = document.querySelector<HTMLButtonElement>("#snapshot")!;
 const startFluxBtn = document.querySelector<HTMLButtonElement>("#start-flux")!;
 const stopFluxBtn = document.querySelector<HTMLButtonElement>("#stop-flux")!;
 const downloadRecordingBtn = document.querySelector<HTMLButtonElement>("#download-recording")!;
-const fingerFrameToggle = document.querySelector<HTMLInputElement>("#finger-frame-toggle")!;
+const backendSelect = document.querySelector<HTMLSelectElement>("#backend-select")!;
+const mirrorToggle = document.querySelector<HTMLInputElement>("#mirror-toggle")!;
+const fingerFrameToggle =document.querySelector<HTMLInputElement>("#finger-frame-toggle")!;
 const wipeAwayToggle = document.querySelector<HTMLInputElement>("#wipe-away-toggle")!;
 const splitScreenToggle = document.querySelector<HTMLInputElement>("#split-screen-toggle")!;
 
@@ -203,7 +206,7 @@ function loop(): void {
     activeFilter.filterType === "flux"
       ? Math.min(MAX_VIDEO_DELAY, Math.max(0, Math.round(getFluxLatency() ?? 0)))
       : 0;
-  const live = captureFrame(video, now, delayMs);
+  const live = captureFrame(video, now, delayMs, mirrorToggle.checked);
   const display = delayedFrame(delayMs, now) ?? live;
   drawSquareCrop(display);
 
@@ -237,6 +240,7 @@ function loop(): void {
   if (activeFilter.filterType === "flux") {
     const fluxStart = performance.now();
     submitFluxFrame(live, {
+      backend: backendSelect.value as FluxBackend,
       prompt: String(context.params.prompt ?? ""),
       steps: Number(context.params.steps ?? 3),
       feedback: Number(context.params.feedback ?? 1),
@@ -368,6 +372,7 @@ async function fallbackToWebcam(): Promise<void> {
   );
   if (firstCamera) cameraSelect.value = firstCamera.value;
   lastSource = cameraSelect.value;
+  mirrorToggle.checked = true;
 }
 
 cameraSelect.addEventListener("change", async () => {
@@ -384,12 +389,17 @@ cameraSelect.addEventListener("change", async () => {
       await startWebcam(video, cameraSelect.value);
     }
     lastSource = cameraSelect.value;
+    // Mirror cameras by default; a mirrored screen share would show backwards text.
+    mirrorToggle.checked = cameraSelect.value !== SCREEN_SHARE_VALUE;
   } catch (error) {
     console.error("Could not switch source", error);
     // Restore the previous selection (e.g. user cancelled the screen picker).
     cameraSelect.value = lastSource;
   }
 });
+
+// Switching backend counts as activity, like any control change, for auto-stop.
+backendSelect.addEventListener("change", rearmFlux);
 
 // Only one overlay mode can be active at a time.
 const modeToggles = [fingerFrameToggle, wipeAwayToggle, splitScreenToggle];

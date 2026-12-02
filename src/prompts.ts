@@ -13,6 +13,22 @@ export const playdoh = `transform this into a painting made with playdoh. The ma
 
 export const fluxPresets: FluxPreset[] = [
   {
+    id: "bluey",
+    name: "bluey",
+    prompt: "transform this person into a Bluey dog.",
+  },
+  {
+    id: "makeup",
+    name: "Makeup",
+    prompt:
+      "Tranform this woman to have perfect skin and subtle makeup. Add hoop earings. Keep the hairstyle the same but make it perfectly tidy. Keep the rest of the scene as-is.",
+  },
+  {
+    id: "elf",
+    name: "elf",
+    prompt: "transform this person into a cartoon christmas elf in Winterland",
+  },
+  {
     id: "playdoh",
     name: "Play-Doh",
     prompt: playdoh,
@@ -35,7 +51,7 @@ export const fluxPresets: FluxPreset[] = [
   {
     id: "bodybuilder",
     name: "Bodybuilder",
-    prompt: `transform this man into a body builder. Keep the rest of the scene as-is.`,
+    prompt: `transform this man into a lean body builder. Keep the rest of the scene as-is.`,
   },
   {
     id: "xray",

@@ -97,6 +97,7 @@ capture.addEventListener("focusout", () => playSound("blur"));
 
 // Tweak the prompt; everything else uses the realtime defaults.
 const params: FluxParams = {
+  backend: "fal",
   prompt: fluxPresets[0].prompt,
   steps: 3,
   feedback: 1,

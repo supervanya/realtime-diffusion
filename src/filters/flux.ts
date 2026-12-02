@@ -56,7 +56,7 @@ function fluxControls(prompt: string): FilterControl[] {
 export const fluxFilters: Filter[] = fluxPresets.map((preset) => ({
   id: `flux-${preset.id}`,
   name: preset.name,
-  description: "Flux realtime AI style — streamed from fal.ai.",
+  description: "Flux realtime AI style — from fal.ai or a local server.",
   filterType: "flux",
   controls: fluxControls(preset.prompt),
   render(dest, ctx) {

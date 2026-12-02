@@ -20,17 +20,22 @@ function takeCanvas(width: number, height: number): HTMLCanvasElement {
 /**
  * Copy the current video frame into the delay buffer and return that (live)
  * frame. Only `retainMs` of history is kept (so memory stays small when the
- * delay is low); older frames are recycled.
+ * delay is low); older frames are recycled. With `mirror`, the frame is flipped
+ * horizontally here so the AI, tracking and display all see the same image.
  */
 export function captureFrame(
   video: HTMLVideoElement,
   now: number,
   retainMs: number,
+  mirror: boolean,
 ): HTMLCanvasElement {
   const width = video.videoWidth;
   const height = video.videoHeight;
   const canvas = takeCanvas(width, height);
-  canvas.getContext("2d")!.drawImage(video, 0, 0, width, height);
+  const ctx = canvas.getContext("2d")!;
+  // setTransform (not scale) because recycled canvases keep their old transform.
+  ctx.setTransform(mirror ? -1 : 1, 0, 0, 1, mirror ? width : 0, 0);
+  ctx.drawImage(video, 0, 0, width, height);
   buffer.push({ t: now, canvas });
 
   // Keep a little extra so `delayedFrame` can always find a frame old enough.

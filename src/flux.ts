@@ -29,7 +29,11 @@ export type FluxStatus =
   | "paused"
   | "error";
 
+/** "fal" streams to fal.ai; "local" posts to flux-example/server.py via the Vite proxy. */
+export type FluxBackend = "fal" | "local";
+
 export interface FluxParams {
+  backend: FluxBackend;
   prompt: string;
   steps: number;
   feedback: number;
@@ -44,8 +48,9 @@ let connection: FluxConnection | null = null;
 let latest: ImageBitmap | null = null;
 let lastSentAt = 0;
 let pendingSince = 0;
-// True while a frame is being encoded off-thread, so we don't start another.
-let encoding = false;
+// True while a frame is being encoded (and, for the local backend, generated),
+// so we don't start another.
+let busy = false;
 // Capture time of the in-flight frame, used to measure round-trip latency.
 let pendingFrameTime = 0;
 // Smoothed (EMA) capture-to-result latency in ms, or null until first measured.
@@ -125,15 +130,7 @@ function ensureConnection(): FluxConnection | null {
     throttleInterval: 0,
     maxBuffering: 2,
     onResult: (result) => {
-      pendingSince = 0;
-      // Measure round trip from the in-flight frame's capture time.
-      if (pendingFrameTime) {
-        const sample = performance.now() - pendingFrameTime;
-        measuredLatency =
-          measuredLatency === null ? sample : measuredLatency * 0.8 + sample * 0.2;
-        measure("flux-roundtrip", pendingFrameTime);
-        pendingFrameTime = 0;
-      }
+      recordRoundTrip();
       const image = (result as { images?: { content?: unknown; content_type?: string }[] })
         .images?.[0];
       const content = image?.content;
@@ -143,14 +140,7 @@ function ensureConnection(): FluxConnection | null {
       // Copy into a fresh ArrayBuffer so the Blob part is unambiguously typed.
       const buffer = new ArrayBuffer(bytes.byteLength);
       new Uint8Array(buffer).set(bytes);
-      const blob = new Blob([buffer], { type: image?.content_type ?? "image/jpeg" });
-      createImageBitmap(blob)
-        .then((bitmap) => {
-          latest?.close();
-          latest = bitmap;
-          status = "streaming";
-        })
-        .catch((error) => console.error("Flux: failed to decode frame", error));
+      showFrame(new Blob([buffer], { type: image?.content_type ?? "image/jpeg" }));
     },
     onError: (error) => {
       console.error("Flux realtime error", error);
@@ -159,6 +149,49 @@ function ensureConnection(): FluxConnection | null {
     },
   });
   return connection;
+}
+
+/** Clear the in-flight frame and fold its capture-to-result time into the latency EMA. */
+function recordRoundTrip(): void {
+  pendingSince = 0;
+  if (!pendingFrameTime) return;
+  const sample = performance.now() - pendingFrameTime;
+  measuredLatency = measuredLatency === null ? sample : measuredLatency * 0.8 + sample * 0.2;
+  measure("flux-roundtrip", pendingFrameTime);
+  pendingFrameTime = 0;
+}
+
+function showFrame(blob: Blob): void {
+  createImageBitmap(blob)
+    .then((bitmap) => {
+      latest?.close();
+      latest = bitmap;
+      // A late result must not un-pause the banner after an auto-stop.
+      if (status !== "paused") status = "streaming";
+    })
+    .catch((error) => console.error("Flux: failed to decode frame", error));
+}
+
+/** Generate one frame on the local server; resolves once the result is shown. */
+async function sendLocal(jpeg: Blob, params: FluxParams, frameTime: number): Promise<void> {
+  if (status === "missing-key") status = "connecting";
+  const query = new URLSearchParams({
+    prompt: params.prompt,
+    steps: String(params.steps),
+    seed: String(params.seed),
+  });
+  try {
+    const response = await fetch(`/local-flux/generate?${query}`, { method: "POST", body: jpeg });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    const result = await response.blob();
+    // resetFlux() (style switch) clears pendingFrameTime, so a stale result is dropped.
+    if (frameTime !== pendingFrameTime) return;
+    recordRoundTrip();
+    showFrame(result);
+  } catch (error) {
+    console.error("Local Flux failed — is flux-example/server.py running?", error);
+    status = "error";
+  }
 }
 
 /** Cover-fit `source` into the square scratch canvas (center-cropped). */
@@ -183,7 +216,8 @@ function blobToDataUrl(blob: Blob): Promise<string> {
  * Send the current frame to Flux if we're due for another send. The JPEG and
  * base64 encoding run off the main thread so the render loop stays smooth.
  * Backpressure: we wait for the previous frame's result (or a timeout) before
- * sending again, and never encode two frames at once, so we never flood.
+ * sending again, and never encode two frames at once, so we never flood. The
+ * local backend has no timeout: it waits for each frame to finish generating.
  */
 export function submitFluxFrame(source: HTMLCanvasElement, params: FluxParams): void {
   const now = performance.now();
@@ -194,16 +228,16 @@ export function submitFluxFrame(source: HTMLCanvasElement, params: FluxParams): 
     return;
   }
 
-  const conn = ensureConnection();
-  if (!conn) return;
+  const conn = params.backend === "fal" ? ensureConnection() : null;
+  if (params.backend === "fal" && !conn) return;
 
-  if (encoding) return;
+  if (busy) return;
   if (now - lastSentAt < params.intervalMs) return;
   if (pendingSince && now - pendingSince < PENDING_TIMEOUT) return;
   if (!params.prompt.trim()) return;
 
   // Reserve the slot before the async work so concurrent frames don't pile up.
-  encoding = true;
+  busy = true;
   lastSentAt = now;
   pendingFrameTime = now;
 
@@ -212,9 +246,9 @@ export function submitFluxFrame(source: HTMLCanvasElement, params: FluxParams): 
   const encodeStart = performance.now();
   scratch
     .convertToBlob({ type: "image/jpeg", quality: JPEG_QUALITY })
-    .then(blobToDataUrl)
-    .then((dataUrl) => {
-      encoding = false;
+    .then(async (jpeg) => {
+      if (!conn) return sendLocal(jpeg, params, now);
+      const dataUrl = await blobToDataUrl(jpeg);
       measure("flux-encode", encodeStart);
       pendingSince = performance.now();
       conn.send({
@@ -227,9 +261,9 @@ export function submitFluxFrame(source: HTMLCanvasElement, params: FluxParams): 
         seed: params.seed,
       });
     })
-    .catch((error) => {
-      encoding = false;
-      console.error("Flux: failed to encode frame", error);
+    .catch((error) => console.error("Flux: failed to encode frame", error))
+    .finally(() => {
+      busy = false;
     });
 }
 
@@ -275,7 +309,7 @@ function statusMessage(): string | null {
     case "connecting":
       return "Connecting to Flux…";
     case "error":
-      return "Flux connection error — see console";
+      return "Flux error — see console";
     case "paused":
       return "Auto-stopped to save credits — click to resume";
     case "streaming":

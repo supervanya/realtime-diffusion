@@ -5,3 +5,4 @@ dist/
 *.log
 ideas.md
 script.md
+__pycache__/
